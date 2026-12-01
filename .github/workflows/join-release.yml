@@ -1,23 +1,36 @@
-name: Join split release
+name: Join split release into one file
+
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   join:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - name: Download split parts
+      - name: Download the 5 split parts from release v3.2.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v3.0.0 --repo ${{ github.repository }} --pattern 'Longshot-v3.0.0-OFFLINE-split.*'
-      - name: Join and verify
+          mkdir -p join && cd join
+          gh release download v3.2.0 --repo rafemto/Longshot-Offline --pattern 'Longshot-v3.2.0-OFFLINE-split.*'
+          ls -l
+
+      - name: Unsplit into the single ZIP
+        working-directory: join
         run: |
-          zip -F Longshot-v3.0.0-OFFLINE-split.zip --out Longshot-v3.0.0-OFFLINE-Windows.zip
-          echo "bf0b7c0732158573dd7c9c233c4889cb0f7fac8c16df280ab4389b3c01e627a0  Longshot-v3.0.0-OFFLINE-Windows.zip" | sha256sum -c -
-      - name: Upload joined zip
+          zip -s 0 Longshot-v3.2.0-OFFLINE-split.zip --out Longshot-v3.2.0-OFFLINE-Windows.zip
+          ls -l Longshot-v3.2.0-OFFLINE-Windows.zip
+
+      - name: Verify it is the exact original ZIP
+        working-directory: join
+        run: |
+          echo "58161ede4e42c06126f9209a292fa4f635371abbc6e3e97ce7ccaf85d0450fb7  Longshot-v3.2.0-OFFLINE-Windows.zip" | sha256sum -c -
+
+      - name: Upload the single file to release v3.2.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v3.0.0 Longshot-v3.0.0-OFFLINE-Windows.zip --repo ${{ github.repository }} --clobber
+          gh release upload v3.2.0 join/Longshot-v3.2.0-OFFLINE-Windows.zip --repo rafemto/Longshot-Offline --clobber
